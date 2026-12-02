@@ -71,6 +71,17 @@ This sends someone a branded email with buttons that download the MP4 file(s).
 
 Anyone with the email can download the files, including people it's forwarded to.
 
+### Deliver tab: watch emails
+
+Click **Watch email** at the top of the Deliver tab. This sends someone a link to a branded page that plays the video, `kevinhaus.com/watch/<id>`, with a preview image in the email (email apps can't play video themselves).
+
+1. **Video:** pick one.
+2. **Preview image:** scrub the player to the frame you want and click **Use current frame**. The email shows that still with a play button drawn on it, and the watch page uses it as the poster. Or choose **Animated GIF** and set a start time and length (1–10 seconds). GIFs play in Gmail and Apple Mail; Outlook on Windows shows only the first frame.
+3. **Link:** check the title, fill in **Sent to** (only you see it; it names the person in view notifications), and tick **Allow download** if they should get the MP4 too. Click **Create watch link**.
+4. **Email:** add a greeting and message, then **Copy for Gmail** as above.
+
+Saved links are listed at the bottom, where you can edit, copy or delete them. Links aren't password-protected: anyone with the link can watch, and the random ID is what keeps it private. Deleting a link turns it off ("link expired"). You get an email the first time each person opens a link. Add `?preview` to the end of a link to open it yourself without sending one (the admin's links do this).
+
 ---
 
 ## 2. Working on the site on your Mac
@@ -105,8 +116,8 @@ The local site uses the **live** video list from kevinhaus.com when it can reach
 | Works with `npm run dev` | Only works on the live site or a Netlify preview |
 |---|---|
 | Home, Work, About, Contact | Admin page (login, saving, Mux, Deliver) |
-| Project pages (`/work/<name>/`) | Reel pages (`reel.html?id=…`) |
-| All styles, layout, text, images | Reel-opened email notifications |
+| Project pages (`/work/<name>/`) | Reel pages (`reel.html?id=…`) and watch pages (`/watch/<id>`) |
+| All styles, layout, text, images | Reel and watch-link email notifications |
 
 These need Netlify Functions and your secrets, which only exist on Netlify. To test them, use a pull request's **Deploy Preview** (see below).
 
@@ -172,17 +183,19 @@ kevinhaus/
 │   ├── project.html            Template for each /work/<name>/ page
 │   ├── about.html, contact.html
 │   ├── reel.html               Private client reels
+│   ├── watch.html              Watch-link page (/watch/<id>)
 │   ├── admin.html              Admin page
 │   ├── videos.json             Backup copy of the video list (see section 3)
 │   ├── pages/nav.html          Menu shared by every page
 │   ├── js/
 │   │   ├── site.config.js      ★ Global settings (asset URL, still timing, default theme)
 │   │   ├── main.js             Shared: menu, light/dark toggle
-│   │   ├── home.js, work.js, about.js, contact.js, reel.js
+│   │   ├── home.js, work.js, about.js, contact.js, reel.js, watch.js
 │   │   ├── admin.js            Admin: Videos and Reels tabs
 │   │   ├── mux-library.js      Admin: comparing with Mux
-│   │   ├── deliver.js          Admin: Deliver tab
-│   │   └── delivery-email.js   The download email's design
+│   │   ├── deliver.js          Admin: Deliver tab (download emails)
+│   │   ├── watch-admin.js      Admin: Deliver tab (watch emails)
+│   │   └── delivery-email.js   The download and watch emails' design
 │   └── scss/styles.scss        All styles
 ├── public/                     Copied to the site as-is
 │   └── assets/                 Logos, fonts, Stills/, Covers/, BTS/
@@ -192,7 +205,9 @@ kevinhaus/
 │   │   ├── admin-login.js      Checks the admin password
 │   │   ├── get-videos.js / save-videos.js   Read and save the video list
 │   │   ├── get-reel.js / save-reel.js       Read and save reels
-│   │   ├── notify.js           Emails you when a reel is opened (Resend)
+│   │   ├── get-watch.js / save-watch.js     Read and save watch links
+│   │   ├── watch-img.js        The email's still with the play button drawn on
+│   │   ├── notify.js           Emails you when a reel or watch link is opened (Resend)
 │   │   └── mux.js              Talks to Mux for the admin (list videos, make MP4s)
 │   └── plugins/cloudflare-purge/   Clears Cloudflare's cache after each deploy
 ├── scripts/                    `npm run sync` and `npm run seed`
@@ -249,12 +264,12 @@ Secrets are never in the code. They live in **Netlify → kevinhaus project → 
 | `MUX_TOKEN_ID`, `MUX_TOKEN_SECRET` | Admin's Mux features. Create the token in Mux → Settings → Access Tokens with **Mux Video: Read + Write**, in the same environment as your videos. |
 | `BUILD_HOOK_URL` | Lets **Save to Live Site** trigger a rebuild (Netlify → Build & deploy → Build hooks). |
 | `BLOBS_TOKEN` | Lets the build read the saved video list. |
-| `RESEND_API_KEY` | Sends the "reel opened" emails. |
+| `RESEND_API_KEY` | Sends the "reel opened" and "watched" emails. |
 | `CF_ZONE_ID`, `CF_API_TOKEN` | Clearing Cloudflare's cache after deploys. |
 
 Notes:
 
-- Variables belong to **one Netlify project**. This repository also deploys a second project (kh-reels), which has its own separate list.
+- Variables belong to **one Netlify project** (kevinhaus).
 - A change to a variable only takes effect on the **next deploy**. Redeploy after changing one (Deploys → Trigger deploy, or Retry for a preview).
 - Leave variables set for all deploy contexts, so Deploy Previews work too.
 - If a secret is ever pasted somewhere public, or into a chat, revoke it and create a new one.
