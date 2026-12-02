@@ -922,6 +922,97 @@ body {
   letter-spacing: 0.08em;
 }
 
+// ── WATCH PAGE ────────────────────────────────────────────────────────────────
+// One video from an emailed watch link: kevinhaus.com/watch/<id>
+.kh-watch {
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 2rem 1.25rem 3rem;
+  width: 100%;
+}
+
+// Player + title share one column, sized to the video's shape: full width for
+// horizontal, capped by the viewport height for vertical.
+.kh-watch-body {
+  --ratio: 16 / 9;
+  --ratio-n: 1.7778;
+  width: min(100%, calc((100vh - 73px - 9rem) * var(--ratio-n)));
+  margin: 0 auto;
+}
+
+.kh-watch-frame {
+  position: relative;
+  background: #000;
+  aspect-ratio: var(--ratio);
+  width: 100%;
+
+  mux-player {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+    --media-object-fit: contain;
+  }
+}
+
+.kh-watch-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 1.5rem;
+  padding-top: 1.25rem;
+
+  @media (max-width: 575px) {
+    flex-direction: column;
+    gap: 1rem;
+  }
+}
+
+.kh-watch-title {
+  font-family: 'Albertus', serif;
+  font-size: 1.1rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-weight: normal;
+  margin: 0 0 0.25rem;
+}
+
+.kh-watch-sub {
+  font-size: 0.8rem;
+  color: var(--kh-text-muted);
+  letter-spacing: 0.08em;
+}
+
+.kh-watch-download {
+  flex-shrink: 0;
+  display: inline-block;
+  padding: 0.6rem 1.4rem;
+  border: 1px solid var(--kh-text);
+  color: var(--kh-text);
+  font-size: 0.75rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  text-decoration: none;
+  transition: background 0.15s, color 0.15s;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--kh-text);
+    color: var(--kh-bg);
+  }
+
+  &[hidden] { display: none; }
+}
+
+.kh-watch-message {
+  padding: 4rem 0;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--kh-text-muted);
+  letter-spacing: 0.08em;
+}
+
 // ── ADMIN PAGE ────────────────────────────────────────────────────────────────
 .kh-admin {
   max-width: 900px;
