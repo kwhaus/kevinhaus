@@ -1,8 +1,12 @@
 // ── DELIVERY EMAIL TEMPLATE ───────────────────────────────────────────────────
-// Builds the branded, Gmail-safe download email used by the admin Deliver tab.
+// Builds the branded, Gmail-safe emails used by the admin Deliver tab.
 // Table layout + inline styles only: Gmail strips <style>, <svg> and scripts.
 //
 // buildDeliveryEmail({ title, greeting, message, files }) → { html, fragment }
+//   download email: one Download button per file
+// buildWatchEmail({ ... }) → { html, fragment }
+//   watch email: preview image + Watch button linking to /watch/<id>
+//
 //   html      complete document (for "Download .html")
 //   fragment  just the email table (what "Copy for Gmail" puts on the clipboard)
 //
@@ -74,6 +78,90 @@ function button(href, text) {
               </table>`
 }
 
+// ── SHARED PIECES ─────────────────────────────────────────────────────────────
+// Every email is the same shell (logo header, 560px content column, KH footer);
+// only the rows inside the content column change.
+
+function introRows(greeting, intro) {
+  const greetingHtml = esc(greeting).replace(/\n/g, '<br>')
+  const introHtml = esc(intro).replace(/\n/g, '<br>')
+  return `        <tr>
+          <td style="font-family:${FONT};font-size:16px;line-height:26px;color:${C.text};padding-bottom:32px;">
+            ${greetingHtml}${greetingHtml ? '<br>' : ''}
+            ${introHtml}
+          </td>
+        </tr>`
+}
+
+function titleRows(title, subtitle) {
+  return `        <tr>
+          <td style="font-family:${FONT};font-size:26px;line-height:32px;font-weight:bold;color:${C.text};padding-bottom:6px;">
+            ${esc(title)}
+          </td>
+        </tr>
+        <tr>
+          <td style="font-family:${FONT};font-size:13px;line-height:20px;color:${C.muted};padding-bottom:36px;">
+            ${esc(subtitle)}
+          </td>
+        </tr>`
+}
+
+function wrapEmail(title, rows) {
+  const fragment = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.bg}" style="background:${C.bg};">
+
+  <!-- HEADER -->
+  <tr>
+    <td style="border-bottom:1px solid ${C.rule};padding:12px 20px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;margin:0 auto;">
+        <tr>
+          <td>
+            <a href="${SITE}/" style="text-decoration:none;">
+              <img src="${SITE}/assets/Logo_small_blk.png" width="65" height="48" alt="Kevin Haus" style="display:block;border:0;width:65px;height:48px;">
+            </a>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>
+
+  <!-- CONTENT -->
+  <tr>
+    <td align="center" style="padding:56px 20px 64px 20px;">
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
+${rows}
+      </table>
+    </td>
+  </tr>
+
+  <!-- FOOTER -->
+  <tr>
+    <td align="center" style="border-top:1px solid ${C.rule};padding:36px 20px 40px 20px;">
+      <a href="${SITE}/" style="text-decoration:none;">
+        <img src="${SITE}/assets/KH_Square.png" width="51" height="36" alt="KH" style="display:block;border:0;width:51px;height:36px;margin:0 auto 12px auto;">
+      </a>
+      <a href="mailto:hello@kevinhaus.com" style="font-family:${FONT};font-size:16px;letter-spacing:0.64px;color:${C.text};text-decoration:none;">hello@kevinhaus.com</a>
+    </td>
+  </tr>
+
+</table>`
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light only">
+<title>${esc(title)} — Kevin Haus</title>
+</head>
+<body style="margin:0;padding:0;background:${C.bg};">
+${fragment}
+</body>
+</html>
+`
+  return { html, fragment }
+}
+
+// ── DOWNLOAD EMAIL ────────────────────────────────────────────────────────────
 export function buildDeliveryEmail({ title = '', greeting = 'Hi there,', message = '', files = [] }) {
   const multi = files.length > 1
   const durations = files.map(f => Math.round(f.duration || 0))
@@ -131,80 +219,86 @@ export function buildDeliveryEmail({ title = '', greeting = 'Hi there,', message
       ? `If the button doesn’t work, copy this link into your browser:<br><a href="${esc(mp4Url(files[0].playbackId, files[0].downloadName))}" style="color:${C.faint};word-break:break-all;">${shortUrl(files[0].playbackId)}</a>`
       : ''
 
-  const greetingHtml = esc(greeting).replace(/\n/g, '<br>')
-  const introHtml = esc(intro).replace(/\n/g, '<br>')
-
-  const fragment = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" bgcolor="${C.bg}" style="background:${C.bg};">
-
-  <!-- HEADER -->
-  <tr>
-    <td style="border-bottom:1px solid ${C.rule};padding:12px 20px;">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;margin:0 auto;">
-        <tr>
-          <td>
-            <a href="${SITE}/" style="text-decoration:none;">
-              <img src="${SITE}/assets/Logo_small_blk.png" width="65" height="48" alt="Kevin Haus" style="display:block;border:0;width:65px;height:48px;">
-            </a>
-          </td>
-        </tr>
-      </table>
-    </td>
-  </tr>
-
-  <!-- CONTENT -->
-  <tr>
-    <td align="center" style="padding:56px 20px 64px 20px;">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:560px;">
-        <tr>
-          <td style="font-family:${FONT};font-size:16px;line-height:26px;color:${C.text};padding-bottom:32px;">
-            ${greetingHtml}${greetingHtml ? '<br>' : ''}
-            ${introHtml}
-          </td>
-        </tr>
-        <tr>
-          <td style="font-family:${FONT};font-size:26px;line-height:32px;font-weight:bold;color:${C.text};padding-bottom:6px;">
-            ${esc(title)}
-          </td>
-        </tr>
-        <tr>
-          <td style="font-family:${FONT};font-size:13px;line-height:20px;color:${C.muted};padding-bottom:36px;">
-            ${esc(subtitle)}
-          </td>
-        </tr>
+  const rows = `${introRows(greeting, intro)}
+${titleRows(title, subtitle)}
 ${body}
         <tr>
           <td style="padding-top:28px;font-family:${FONT};font-size:12px;line-height:18px;color:${C.faint};">
             ${fallback}
           </td>
-        </tr>
-      </table>
-    </td>
-  </tr>
+        </tr>`
+  return wrapEmail(title, rows)
+}
 
-  <!-- FOOTER -->
-  <tr>
-    <td align="center" style="border-top:1px solid ${C.rule};padding:36px 20px 40px 20px;">
-      <a href="${SITE}/" style="text-decoration:none;">
-        <img src="${SITE}/assets/KH_Square.png" width="51" height="36" alt="KH" style="display:block;border:0;width:51px;height:36px;margin:0 auto 12px auto;">
-      </a>
-      <a href="mailto:hello@kevinhaus.com" style="font-family:${FONT};font-size:16px;letter-spacing:0.64px;color:${C.text};text-decoration:none;">hello@kevinhaus.com</a>
-    </td>
-  </tr>
+// ── WATCH EMAIL ───────────────────────────────────────────────────────────────
+// A preview image (still with a play button, or a short GIF) and a Watch button,
+// both linking to the branded watch page. Email apps can't play video inline.
+//
+// buildWatchEmail({ title, greeting, message, watchUrl, image, duration,
+//                   download }) → { html, fragment }
+//   image     { src, width, height }   display size in the email (CSS px)
+//   download  { url, label } | null    optional small link under the button
 
-</table>`
+// Display size of the preview image inside the 560px column. Vertical and
+// square videos are capped by height so they don't run off the screen.
+export function emailImageSize(w, h) {
+  if (!w || !h) return { width: 560, height: 315 }
+  if (w >= h * 1.05) return { width: 560, height: Math.round(560 * h / w) }
+  const height = 480
+  return { width: Math.round(height * w / h), height }
+}
 
-  const html = `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light only">
-<title>${esc(title)} — Kevin Haus</title>
-</head>
-<body style="margin:0;padding:0;background:${C.bg};">
-${fragment}
-</body>
-</html>
-`
-  return { html, fragment }
+export const muxStill = (playbackId, time, w, h) => {
+  const { width, height } = emailImageSize(w, h)
+  const size = width >= height ? `width=${width * 2}` : `height=${height * 2}`
+  return `https://image.mux.com/${playbackId}/thumbnail.jpg?time=${Number(time) || 0}&${size}`
+}
+
+// Mux GIFs: at most 640px on a side and 10 seconds long.
+export const muxGif = (playbackId, start, length, w, h) => {
+  const { width, height } = emailImageSize(w, h)
+  const s = Math.max(0, Number(start) || 0)
+  const e = s + Math.min(10, Math.max(1, Number(length) || 4))
+  const size = width >= height ? `width=${Math.min(640, width)}` : `height=${Math.min(640, height)}`
+  return `https://image.mux.com/${playbackId}/animated.gif?start=${s}&end=${e}&${size}&fps=15`
+}
+
+export function buildWatchEmail({
+  title = '', greeting = 'Hi there,', message = '', watchUrl = '', image = null, duration = 0, download = null,
+}) {
+  const intro = message || 'Here’s the film. Click the image or the button below to watch.'
+  const subtitle = formatDuration(duration)
+  const shortWatch = watchUrl.replace(/^https?:\/\//, '')
+
+  const imageRow = image ? `
+        <tr>
+          <td style="padding-bottom:28px;">
+            <a href="${esc(watchUrl)}" style="text-decoration:none;">
+              <img src="${esc(image.src)}" width="${image.width}" height="${image.height}" alt="&#9654; Watch ${esc(title)}"
+                   style="display:block;border:0;width:100%;max-width:${image.width}px;height:auto;background:#000000;color:${C.muted};font-family:${FONT};font-size:13px;">
+            </a>
+          </td>
+        </tr>` : ''
+
+  const downloadRow = download ? `
+        <tr>
+          <td style="padding-top:16px;font-family:${FONT};font-size:13px;line-height:20px;color:${C.muted};">
+            <a href="${esc(download.url)}" style="color:${C.muted};text-decoration:underline;">Download the file</a>${download.label ? ` · ${esc(download.label)}` : ''}
+          </td>
+        </tr>` : ''
+
+  const rows = `${introRows(greeting, intro)}
+${titleRows(title, subtitle)}
+${imageRow}
+        <tr>
+          <td>
+              ${button(watchUrl, 'Watch')}
+          </td>
+        </tr>${downloadRow}
+        <tr>
+          <td style="padding-top:40px;font-family:${FONT};font-size:12px;line-height:18px;color:${C.faint};">
+            If the button doesn’t work, copy this link into your browser:<br><a href="${esc(watchUrl)}" style="color:${C.faint};word-break:break-all;">${esc(shortWatch)}</a>
+          </td>
+        </tr>`
+  return wrapEmail(title, rows)
 }

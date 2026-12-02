@@ -22,3 +22,9 @@
   from   = "/work/www.kevinhaus.com/*"
   to     = "/work.html"
   status = 301
+
+# Watch links: kevinhaus.com/watch/<id> → the watch page (URL stays the same)
+[[redirects]]
+  from   = "/watch/*"
+  to     = "/watch.html"
+  status = 200

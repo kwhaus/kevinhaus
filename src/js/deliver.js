@@ -1,11 +1,15 @@
 import {
   buildDeliveryEmail, downloadName, shapeLabel, formatDuration, formatSize, mp4Url,
 } from './delivery-email.js'
+import { initWatch } from './watch-admin.js'
 
 // ── ADMIN → DELIVER TAB ───────────────────────────────────────────────────────
 // Pick Mux videos, create their MP4 downloads, and build the branded delivery
 // email. All Mux calls go through /.netlify/functions/mux, which holds the
 // token server-side. Call initDeliver(getPassword) once after admin login.
+//
+// Two modes: "Download" (this file) and "Watch" (watch-admin.js), which makes a
+// kevinhaus.com/watch/<id> link and an email with a preview image instead.
 
 const POLL_MS = 5000
 
@@ -21,7 +25,19 @@ export function initDeliver(getPassword) {
   const label = 'font-size:0.75rem; color:var(--kh-text-muted); letter-spacing:0.08em; text-transform:uppercase; margin-bottom:0.5rem;'
   const h2 = 'font-size:0.8rem; letter-spacing:0.15em; text-transform:uppercase; margin-bottom:1rem; color:var(--kh-text-muted);'
 
+  const modeBtn = 'font-family:inherit; font-size:0.75rem; letter-spacing:0.12em; text-transform:uppercase; border-radius:0;'
   root.innerHTML = `
+    <div style="display:flex; gap:0; margin-bottom:1.5rem;">
+      <button id="dlvModeDownload" class="btn btn-sm btn-secondary" style="${modeBtn}">Download email</button>
+      <button id="dlvModeWatch" class="btn btn-sm btn-outline-secondary" style="${modeBtn}">Watch email</button>
+    </div>
+    <div id="dlvWatchPane" hidden>
+      <div class="kh-admin-header">
+        <span>Watch — a link to a branded page that plays the video, with a preview image in the email</span>
+      </div>
+      <div id="dlvWatchBody"></div>
+    </div>
+    <div id="dlvDownloadPane">
     <div class="kh-admin-header">
       <span>Deliver — pick videos, create MP4 downloads, copy the email into Gmail</span>
     </div>
@@ -59,6 +75,7 @@ export function initDeliver(getPassword) {
       <span id="dlvStatus" style="font-size:0.85rem; color:var(--kh-text-muted);"></span>
     </div>
     <iframe id="dlvPreview" title="Email preview" style="width:100%; height:720px; border:1px solid var(--kh-border); background:#e6e6e6;"></iframe>
+    </div>
   `
 
   const $ = (id) => document.getElementById(id)
@@ -273,6 +290,18 @@ export function initDeliver(getPassword) {
     document.body.appendChild(a); a.click(); a.remove()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }
+
+  // ── MODE: DOWNLOAD / WATCH ──────────────────────────────────────────────────
+  function setMode(mode) {
+    const watch = mode === 'watch'
+    $('dlvDownloadPane').hidden = watch
+    $('dlvWatchPane').hidden = !watch
+    $('dlvModeDownload').className = `btn btn-sm ${watch ? 'btn-outline-secondary' : 'btn-secondary'}`
+    $('dlvModeWatch').className = `btn btn-sm ${watch ? 'btn-secondary' : 'btn-outline-secondary'}`
+    if (watch) initWatch($('dlvWatchBody'), { api, getPassword })
+  }
+  $('dlvModeDownload').addEventListener('click', () => setMode('download'))
+  $('dlvModeWatch').addEventListener('click', () => setMode('watch'))
 
   // ── EVENTS ──────────────────────────────────────────────────────────────────
   assetsEl.addEventListener('change', e => {
