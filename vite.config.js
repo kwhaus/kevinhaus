@@ -36,6 +36,7 @@ export default defineConfig({
           // PurgeCSS doesn't scan.
           /^kh-project/,
           /^kh-index/,
+          /^kh-watch/,
         ],
         deep: [
           /dragging/,
@@ -60,6 +61,7 @@ export default defineConfig({
         about:   resolve(__dirname, 'src/about.html'),
         contact: resolve(__dirname, 'src/contact.html'),
         reel:    resolve(__dirname, 'src/reel.html'),
+        watch:   resolve(__dirname, 'src/watch.html'),
         admin:   resolve(__dirname, 'src/admin.html'),
       },
       output: {

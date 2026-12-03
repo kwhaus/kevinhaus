@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kevin Haus</title>
+  <!-- Unlisted: reached only through links sent by email. -->
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <link rel="icon" type="image/png" sizes="32x32" href="/assets/favicon-32x32.png">
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+  <script src="https://cdn.jsdelivr.net/npm/@mux/mux-player" defer></script>
+  <script type="module" src="./js/main.js"></script>
+  <script type="module" src="./js/watch.js"></script>
+</head>
+<body>
+
+  <!-- Preloader -->
+  <div class="kh-preloader" id="khPreloader">
+    <img
+      src="/assets/KH_Square.png"
+      data-logo-light="/assets/KH_Square.png"
+      data-logo-dark="/assets/KH_Square_wht.png"
+      data-logo-swap
+      alt=""
+    >
+  </div>
+
+  <!-- Nav injected by JS -->
+  <div id="kh-nav-mount"></div>
+
+  <main class="kh-page">
+    <div class="kh-watch" id="watch">
+
+      <div class="kh-watch-body" id="watchBody" hidden>
+        <div class="kh-watch-frame" id="watchFrame">
+          <mux-player
+            id="watchPlayer"
+            stream-type="on-demand"
+            accent-color="#ffffff"
+            primary-color="#ffffff"
+            secondary-color="#000000"
+          ></mux-player>
+        </div>
+
+        <div class="kh-watch-meta">
+          <div>
+            <h1 class="kh-watch-title" id="watchTitle"></h1>
+            <div class="kh-watch-sub" id="watchSub"></div>
+          </div>
+          <a class="kh-watch-download" id="watchDownload" hidden>Download</a>
+        </div>
+      </div>
+
+      <div class="kh-watch-message" id="watchMessage">Loading…</div>
+
+    </div>
+
+    <footer class="kh-footer">
+      <div class="kh-footer-logo">
+        <img
+          src="/assets/KH_Square.png"
+          data-logo-light="/assets/KH_Square.png"
+          data-logo-dark="/assets/KH_Square_wht.png"
+          data-logo-swap
+          alt="KH"
+        >
+      </div>
+      <a href="mailto:hello@kevinhaus.com" class="kh-footer-email" title="Email me">hello@kevinhaus.com</a>
+    </footer>
+  </main>
+
+</body>
+</html>
