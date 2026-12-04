@@ -5,6 +5,8 @@
 // Expects POST body: { reelId, clientName, timestamp }
 //   or, for watch links: { kind: 'watch', watchId, timestamp } — the title and
 //   who the link was sent to are looked up server-side from the 'watch' store.
+//   or, for the showreel: { kind: 'showreel', tag, timestamp } — sent from
+//   kevinhaus.com/showreel/<tag> (plain /showreel never notifies).
 
 import { getStore } from '@netlify/blobs'
 
@@ -44,9 +46,23 @@ export default async (req, context) => {
       reelId = `watch_${watch.id}`
       clientName = watch.recipient || watch.title
     }
+
+    // Showreel: the name at the end of the address says who it was sent to.
+    let showreelTag = null
+    if (body.kind === 'showreel') {
+      showreelTag = String(body.tag || '').toLowerCase()
+      if (!/^[a-z0-9][a-z0-9-]{0,59}$/.test(showreelTag)) {
+        return new Response(JSON.stringify({ error: 'Bad tag' }), { status: 400 })
+      }
+      watch = { id: showreelTag, title: 'Showreel', recipient: showreelTag }
+      reelId = `showreel_${showreelTag}`
+      clientName = showreelTag
+    }
     const label = watch ? 'Link' : 'Reel ID'
     const idText = watch ? watch.id : reelId
-    const pageUrl = watch ? `kevinhaus.com/watch/${watch.id}` : `kevinhaus.com/reel.html?id=${reelId}`
+    const pageUrl = showreelTag
+      ? `kevinhaus.com/showreel/${showreelTag}`
+      : watch ? `kevinhaus.com/watch/${watch.id}` : `kevinhaus.com/reel.html?id=${reelId}`
 
     // Generate a session fingerprint from IP and User-Agent
     const ip = req.headers.get('x-forwarded-for') || 
@@ -108,7 +124,9 @@ export default async (req, context) => {
       body: JSON.stringify({
         from: 'Kevin Haus <hello@kevinhaus.com>',
         to: 'hello@kevinhaus.com',
-        subject: watch
+        subject: showreelTag
+          ? `Showreel opened: ${showreelTag}`
+          : watch
           ? `Watched: ${watch.title}${watch.recipient ? ` — ${watch.recipient}` : ''}`
           : `Reel viewed: ${clientName || reelId}`,
         html: `
