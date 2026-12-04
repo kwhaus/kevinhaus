@@ -243,6 +243,22 @@ function workIndexHtml(videos) {
   return `${bar}<ol class="kh-index-list">${items}</ol>`
 }
 
+// ── SHOWREEL GRID ─────────────────────────────────────────────────────────────
+// /showreel: square tiles of the music videos under the reel player. Clicking a
+// tile plays it in place (src/js/watch.js); without JS it opens the project page.
+function showreelItems(videos) {
+  return videos
+    .filter(v => filterKeyFor(v) === 'music-video')
+    .map(v => {
+      const year = v.date ? String(v.date).slice(0, 4) : ''
+      const thumb = v.coverImage
+        ? `${ASSETS_BASE}/Covers/${v.coverImage}`
+        : `https://image.mux.com/${v.playbackId}/thumbnail.webp?time=${v.thumbnailTime ?? 3}&width=640&height=640&fit_mode=smartcrop`
+      return `<li><a class="kh-sr-link" href="${esc(v.url)}" data-playback-id="${esc(v.playbackId)}" data-title="${esc(v.title)}" data-meta="${esc(year)}" data-ratio="${esc(v.aspectRatio || '')}" data-poster-time="${esc(v.thumbnailTime ?? 3)}" data-slug="${esc(v.slug)}"><span class="kh-sr-thumb"><img src="${esc(thumb)}" alt="${esc(v.title)} — music video directed by Kevin Haus" width="640" height="640" loading="lazy" decoding="async"></span><span class="kh-sr-title">${esc(v.title)}</span>${year ? `<span class="kh-sr-meta">${esc(year)}</span>` : ''}</a></li>`
+    })
+    .join('')
+}
+
 // ── STRUCTURED DATA ───────────────────────────────────────────────────────────
 // Work index: a plain list pointing at the individual project pages. The full
 // VideoObject markup lives on each project page, not here.
@@ -605,6 +621,11 @@ export default function prerender() {
             `\n  <script type="application/json" id="kh-hero">${jsonForScript(hero)}</script>\n`
 
           return html.replace('</head>', `${payload}</head>`)
+        }
+
+        // ── SHOWREEL ────────────────────────────────────────────────────────
+        if (file.endsWith('showreel.html')) {
+          return html.replace('<!--KH:SHOWREEL-GRID-->', () => showreelItems(videos))
         }
 
         // ── WORK ────────────────────────────────────────────────────────────

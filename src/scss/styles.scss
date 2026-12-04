@@ -1013,6 +1013,61 @@ body {
   letter-spacing: 0.08em;
 }
 
+// ── SHOWREEL GRID ─────────────────────────────────────────────────────────────
+// Square tiles under the player on /showreel; click to play in place.
+.kh-sr-grid {
+  list-style: none;
+  margin: 4rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 2rem 1rem;
+}
+
+.kh-sr-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+
+  &:hover,
+  &:focus-visible {
+    color: inherit;
+    .kh-sr-title { text-decoration: underline; text-underline-offset: 0.25em; }
+    .kh-sr-thumb img { opacity: 0.85; }
+  }
+
+  // The one playing now
+  &[aria-current="true"] .kh-sr-thumb img { opacity: 0.45; }
+  &[aria-current="true"] .kh-sr-title::before { content: '▶\FE0E  '; font-size: 0.75em; }
+}
+
+.kh-sr-thumb {
+  display: block;
+  aspect-ratio: 1;
+  background: #000;
+  overflow: hidden;
+
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: opacity 0.15s;
+  }
+}
+
+.kh-sr-title {
+  display: block;
+  margin-top: 0.6rem;
+  font-size: 0.95rem;
+}
+
+.kh-sr-meta {
+  display: block;
+  font-size: 0.8rem;
+  opacity: 0.55;
+}
+
 // ── ADMIN PAGE ────────────────────────────────────────────────────────────────
 .kh-admin {
   max-width: 900px;
