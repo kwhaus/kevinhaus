@@ -37,6 +37,7 @@ export default defineConfig({
           /^kh-project/,
           /^kh-index/,
           /^kh-watch/,
+          /^kh-sr/,
         ],
         deep: [
           /dragging/,

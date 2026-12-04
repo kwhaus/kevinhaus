@@ -57,13 +57,27 @@
         <div class="kh-watch-meta">
           <div>
             <h1 class="kh-watch-title" id="watchTitle"></h1>
-            <div class="kh-watch-sub" id="watchSub"></div>
+            <div class="kh-watch-sub" id="watchSub" hidden></div>
           </div>
           <a class="kh-watch-download" id="watchDownload" hidden>Download</a>
         </div>
       </div>
 
       <div class="kh-watch-message" id="watchMessage">Loading…</div>
+
+      <!-- Click a tile to play it in the player above. The reel tile is fixed;
+           the music videos are added at build time from the saved video list
+           (the same ones as Work → Music Video, in admin order). -->
+      <ul class="kh-sr-grid" id="showreelGrid" aria-label="More work">
+        <li>
+          <a class="kh-sr-link" href="/showreel" aria-current="true"
+             data-playback-id="gh8021DzzX300MsifE400dSYrQC02dNdVa1nCi8EI96JcAg" data-title="Reel" data-slug="">
+            <span class="kh-sr-thumb"><img src="https://image.mux.com/gh8021DzzX300MsifE400dSYrQC02dNdVa1nCi8EI96JcAg/thumbnail.webp?width=640&amp;height=640&amp;fit_mode=smartcrop" alt="Reel — Kevin Haus" width="640" height="640" loading="lazy" decoding="async"></span>
+            <span class="kh-sr-title">Reel</span>
+          </a>
+        </li>
+        <!--KH:SHOWREEL-GRID-->
+      </ul>
 
     </div>
 
