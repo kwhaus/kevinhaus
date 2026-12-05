@@ -14,6 +14,22 @@ const ASSETS_BASE = '/assets'
 // Where the plugin looks on disk to verify stills exist before shipping them.
 const STILLS_DIR = resolve(root, 'public/assets/Stills')
 
+// Optional motion loops for the home page. A loop is matched to a still by
+// name: Stills/deny01.webp → Loops/deny01.mp4. No matching file → the still
+// shows as before.
+const LOOPS_DIR = resolve(root, 'public/assets/Loops')
+
+function loopFor(stillFilename) {
+  const base = stillFilename.replace(/\.[^.]+$/, '')
+  const file = `${base}.mp4`
+  const path = resolve(LOOPS_DIR, file)
+  if (!existsSync(path)) return null
+  // Same case-sensitivity trap as stills: Netlify's servers care, macOS doesn't.
+  if (!readdirSync(LOOPS_DIR).includes(file)) return null
+  if (statSync(path).size < MIN_BYTES) return null
+  return `${ASSETS_BASE}/Loops/${file}`
+}
+
 // Files smaller than this are treated as broken (truncated / zero-byte output
 // from a bad batch conversion).
 const MIN_BYTES = 1024
@@ -179,8 +195,10 @@ function buildStillPool(videos, warn) {
         warn(`still skipped — ${filename} (${check.reason}) [${v.title}]`)
         return
       }
+      const loop = loopFor(filename)
       pool.push({
         src: `${ASSETS_BASE}/Stills/${filename}`,
+        ...(loop ? { loop } : {}),
         videoId: v.id,
         videoTitle: v.title,
         url: v.url,
@@ -191,6 +209,8 @@ function buildStillPool(videos, warn) {
   if (skipped > 0) {
     warn(`${skipped} still(s) excluded from the home page pool.`)
   }
+  const loops = pool.filter(p => p.loop).length
+  if (loops) console.log(`[kh-prerender] home page: ${loops} of ${pool.length} still(s) have a motion loop`)
   return pool
 }
 
