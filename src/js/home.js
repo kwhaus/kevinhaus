@@ -39,6 +39,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const stillImg  = document.getElementById('stillImg')
   const stillWrap = document.getElementById('stillWrap')
+  const loopVideo = document.getElementById('stillLoop')
+
+  // Motion loops are skipped (stills only) for people who ask for reduced
+  // motion or have data saver on.
+  const motionOk =
+    !!loopVideo &&
+    !window.matchMedia('(prefers-reduced-motion: reduce)').matches &&
+    !(navigator.connection && navigator.connection.saveData)
   if (!stillWrap || !stillImg) return
 
   const stillPool = readJson('kh-stills') || []
@@ -62,6 +70,7 @@ document.addEventListener('DOMContentLoaded', () => {
   let currentVideoId = pool[0].videoId
   let currentVideoUrl = pool[0].url
   let cycleTimer     = null
+  let slotStart      = 0
 
   // ── SHOW STILL ─────────────────────────────────────────────────────────────
   function showStill(index) {
@@ -70,8 +79,50 @@ document.addEventListener('DOMContentLoaded', () => {
     currentVideoUrl = item.url
     stillImg.src = item.src
     stillImg.alt = item.videoTitle
+    showLoop(item)
     preload(pool[(index + 1) % pool.length].src)
     preload(pool[(index - 1 + pool.length) % pool.length].src)
+  }
+
+  // ── MOTION LOOP ────────────────────────────────────────────────────────────
+  // The still is always set first, so it's what you see while the video loads,
+  // and what stays if the video can't play. The video fades in over it on its
+  // first frame.
+  function showLoop(item) {
+    if (!loopVideo) return
+    loopVideo.classList.remove('is-playing')
+    if (!motionOk || !item.loop) {
+      if (loopVideo.getAttribute('src')) {
+        loopVideo.pause()
+        loopVideo.removeAttribute('src')
+        loopVideo.load()
+      }
+      loopVideo.hidden = true
+      return
+    }
+    loopVideo.hidden = false
+    loopVideo.preload = 'auto'
+    loopVideo.src = item.loop
+    const p = loopVideo.play()
+    if (p && p.catch) p.catch(() => {})   // autoplay refused → the still stays
+  }
+
+  if (loopVideo) {
+    loopVideo.addEventListener('playing', () => {
+      if (!loopVideo.getAttribute('src')) return
+      const firstPlay = !loopVideo.classList.contains('is-playing')
+      loopVideo.classList.add('is-playing')
+      // Give a loop at least one full play before moving on, even if it's
+      // longer than the usual still hold time.
+      if (firstPlay && isFinite(loopVideo.duration)) {
+        const elapsed = Date.now() - slotStart
+        scheduleNext(Math.max(config.stillHoldTime - elapsed, loopVideo.duration * 1000))
+      }
+    })
+    loopVideo.addEventListener('error', () => {
+      loopVideo.classList.remove('is-playing')
+      loopVideo.hidden = true
+    })
   }
 
   // ── NAVIGATION ─────────────────────────────────────────────────────────────
@@ -81,9 +132,14 @@ document.addEventListener('DOMContentLoaded', () => {
     showStill(currentIndex)
   }
 
+  function scheduleNext(delay = config.stillHoldTime) {
+    clearTimeout(cycleTimer)
+    cycleTimer = setTimeout(() => { goTo(1); resetCycle() }, delay)
+  }
+
   function resetCycle() {
-    clearInterval(cycleTimer)
-    cycleTimer = setInterval(() => goTo(1), config.stillHoldTime)
+    slotStart = Date.now()
+    scheduleNext()
   }
 
   // ── CLICK → VIDEO ──────────────────────────────────────────────────────────
@@ -163,7 +219,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // src would discard an in-flight fetch. Just warm the neighbours.
   preload(pool[1 % pool.length].src)
   preload(pool[pool.length - 1].src)
-  cycleTimer = setInterval(() => goTo(1), config.stillHoldTime)
+  resetCycle()
+  showLoop(pool[0])
 
   // Signal main.js to dismiss the preloader once the still is actually visible.
   const signalReady = () => document.dispatchEvent(new CustomEvent('kh:first-still-loaded'))

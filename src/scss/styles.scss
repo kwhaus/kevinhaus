@@ -383,6 +383,23 @@ body {
   -webkit-user-drag: none;
 }
 
+// Motion loop: sits exactly over the still (same padding as .kh-still-wrap),
+// so the still shows until the first frame of video is ready.
+.kh-still-loop {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 1.25rem;
+  width: calc(100% - 2.5rem);
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  opacity: 0;
+
+  &.is-playing { opacity: 1; }
+  &[hidden] { display: none; }
+}
+
 // ── WORK PAGE ─────────────────────────────────────────────────────────────────
 .kh-work {
   max-width: 900px;
