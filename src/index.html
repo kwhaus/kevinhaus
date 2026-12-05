@@ -83,6 +83,20 @@
           id="stillImg"
           loading="eager"
         >
+        <!-- Motion loop (if one exists for this still) plays on top of it -->
+        <video
+          class="kh-still-loop"
+          id="stillLoop"
+          muted
+          loop
+          playsinline
+          preload="none"
+          aria-hidden="true"
+          tabindex="-1"
+          disablepictureinpicture
+          disableremoteplayback
+          hidden
+        ></video>
       </div>
 
       <!-- HAUS (bottom wordmark) -->
