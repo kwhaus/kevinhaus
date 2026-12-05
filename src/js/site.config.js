@@ -8,8 +8,8 @@ const config = {
   assetsBase: 'https://kevinhaus.com/assets',
 
   // How long (in milliseconds) each still image is displayed on the home page.
-  // 1000 = 1 second. Default: 3500 (3.5 seconds)
-  stillHoldTime: 3500,
+  // 1000 = 1 second. A motion loop longer than this plays through once first.
+  stillHoldTime: 4000,
 
   // Fade transition duration for still images (ms). 0 = instant cut.
   stillFadeDuration: 0,
