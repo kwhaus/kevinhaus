@@ -37,6 +37,7 @@ export default defineConfig({
           /^kh-project/,
           /^kh-index/,
           /^kh-watch/,
+          /^kh-sr/,
         ],
         deep: [
           /dragging/,
@@ -62,6 +63,7 @@ export default defineConfig({
         contact: resolve(__dirname, 'src/contact.html'),
         reel:    resolve(__dirname, 'src/reel.html'),
         watch:   resolve(__dirname, 'src/watch.html'),
+        showreel: resolve(__dirname, 'src/showreel.html'),
         admin:   resolve(__dirname, 'src/admin.html'),
       },
       output: {

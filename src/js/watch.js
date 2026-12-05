@@ -5,6 +5,13 @@ import { formatDuration, formatSize, mp4Url } from './delivery-email.js'
 // kevinhaus.com/watch/<id> (rewritten to /watch.html by netlify.toml).
 // Plays one Mux video from a watch link made in admin → Deliver → Watch.
 // Add ?preview to the URL to open it without sending a "Watched" notification.
+//
+// Fixed pages (e.g. showreel.html) use the same layout without a watch link:
+// put data-playback-id (and data-title, optional data-poster-time) on #watch.
+// Those never send notifications. If the page has a #showreelGrid, clicking a
+// tile swaps that video into the player (and puts #<slug> in the URL).
+
+let subMeta = ''   // text before the running time under the title (e.g. year)
 
 const navMount = document.getElementById('kh-nav-mount')
 if (navMount && !navMount.innerHTML.trim()) navMount.innerHTML = navHtml
@@ -24,12 +31,80 @@ function watchId() {
   return fromPath?.[1] || new URLSearchParams(window.location.search).get('id') || ''
 }
 
+// ── SHOWREEL GRID ─────────────────────────────────────────────────────────────
+function initGrid() {
+  const grid = $('showreelGrid')
+  if (!grid) return
+  const tiles = [...grid.querySelectorAll('.kh-sr-link')]
+
+  const select = (tile, play) => {
+    const d = tile.dataset
+    tiles.forEach(t => t === tile ? t.setAttribute('aria-current', 'true') : t.removeAttribute('aria-current'))
+    $('watchTitle').textContent = d.title
+    subMeta = d.meta || ''
+    $('watchSub').textContent = subMeta
+    document.title = `${d.title} — Kevin Haus`
+    const [w, h] = (d.ratio || '').split(':').map(Number)
+    setRatio(w, h)
+    if (play) player.setAttribute('autoplay', '')
+    else player.removeAttribute('autoplay')
+    player.setAttribute('metadata-video-title', d.title)
+    if (d.posterTime != null) {
+      player.setAttribute('poster', `https://image.mux.com/${d.playbackId}/thumbnail.webp?time=${d.posterTime}&width=1600`)
+    } else {
+      player.removeAttribute('poster')
+    }
+    player.setAttribute('playback-id', d.playbackId)
+    history.replaceState(null, '', d.slug ? `#${d.slug}` : window.location.pathname)
+  }
+
+  grid.addEventListener('click', e => {
+    const tile = e.target.closest('.kh-sr-link')
+    // Cmd/Ctrl/Shift-click still opens the project page.
+    if (!tile || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+    e.preventDefault()
+    if (tile.getAttribute('aria-current') !== 'true') select(tile, true)
+    $('watch').scrollIntoView({ behavior: 'smooth', block: 'start' })
+  })
+
+  // Linked straight to a video: /showreel#nothing-purple-strings
+  const start = tiles.find(t => t.dataset.slug && t.dataset.slug === window.location.hash.slice(1))
+  if (start) select(start, false)
+}
+
+function setRatio(w, h) {
+  if (!w || !h) return
+  body.style.setProperty('--ratio', `${w} / ${h}`)
+  body.style.setProperty('--ratio-n', String(w / h))
+}
+
+// The video's real shape once it loads. Mux's stored width/height can be off
+// (rotation flags, non-square pixels), which would put bars around the picture.
+function fitToVideo() {
+  const sync = () => {
+    const v = player.media?.nativeEl || player.media || player
+    setRatio(v.videoWidth, v.videoHeight)
+  }
+  player.addEventListener('loadedmetadata', sync)
+  player.addEventListener('resize', sync)
+}
+
 document.addEventListener('DOMContentLoaded', async () => {
-  const id = watchId()
-  if (!id) { showMessage('This link is incomplete.'); return }
+  const fixed = $('watch').dataset
+  const isFixed = !!fixed.playbackId
 
   let link
-  try {
+  if (isFixed) {
+    link = {
+      title: fixed.title || '',
+      playbackId: fixed.playbackId,
+      posterTime: fixed.posterTime,
+      duration: 0,
+      download: null,
+    }
+  } else try {
+    const id = watchId()
+    if (!id) { showMessage('This link is incomplete.'); return }
     const res = await fetch(`/.netlify/functions/get-watch?id=${encodeURIComponent(id)}`)
     if (res.status === 404) { showMessage('This link has expired or doesn’t exist.'); return }
     if (!res.ok) throw new Error(res.status)
@@ -39,15 +114,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     return
   }
 
-  document.title = `${link.title} — Kevin Haus`
+  if (link.title) document.title = `${link.title} — Kevin Haus`
   $('watchTitle').textContent = link.title
   $('watchSub').textContent = formatDuration(link.duration)
 
   // Size the frame to the video's shape; tall videos are capped by height.
-  if (link.width && link.height) {
-    body.style.setProperty('--ratio', `${link.width} / ${link.height}`)
-    body.style.setProperty('--ratio-n', String(link.width / link.height))
-  }
+  setRatio(link.width, link.height)
+  fitToVideo()
 
   if (link.download) {
     downloadEl.href = mp4Url(link.playbackId, link.download.name)
@@ -61,10 +134,17 @@ document.addEventListener('DOMContentLoaded', async () => {
   // mux-player loads from a CDN script; wait until it's registered.
   await customElements.whenDefined('mux-player')
   player.setAttribute('metadata-video-title', link.title)
-  player.setAttribute('poster', `https://image.mux.com/${link.playbackId}/thumbnail.webp?time=${link.posterTime || 0}&width=1600`)
+  if (link.posterTime != null) {
+    player.setAttribute('poster', `https://image.mux.com/${link.playbackId}/thumbnail.webp?time=${link.posterTime || 0}&width=1600`)
+  }
   player.setAttribute('playback-id', link.playbackId)
+  player.addEventListener('loadedmetadata', () => {
+    $('watchSub').textContent = [subMeta, formatDuration(player.duration || link.duration)].filter(Boolean).join(' · ')
+  })
 
-  if (!new URLSearchParams(window.location.search).has('preview')) {
+  initGrid()
+
+  if (!isFixed && !new URLSearchParams(window.location.search).has('preview')) {
     fetch('/.netlify/functions/notify', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
