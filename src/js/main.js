@@ -63,6 +63,13 @@ document.addEventListener('DOMContentLoaded', () => {
       // Hard cap: dismiss after 4s regardless, so a slow connection never
       // leaves the preloader up forever
       setTimeout(dismiss, 4000)
+    } else if (document.body.dataset.preloader === 'player') {
+      // Watch and showreel pages: watch.js fires this once the player knows
+      // the video's real shape, so it never appears at the wrong size first.
+      // Capped at 3s so a slow connection never leaves the logo up.
+      if (document.documentElement.dataset.playerReady) dismiss()
+      else document.addEventListener('kh:player-ready', dismiss, { once: true })
+      setTimeout(dismiss, 3000)
     } else {
       setTimeout(dismiss, 300)
     }
