@@ -10,6 +10,7 @@ import { formatDuration, formatSize, mp4Url } from './delivery-email.js'
 // put data-playback-id (and data-title, optional data-poster-time) on #watch.
 // Those never send notifications. If the page has a #showreelGrid, clicking a
 // tile swaps that video into the player (and puts #<slug> in the URL).
+// /showreel/<name> is the same page but sends a "Showreel opened: <name>" email.
 
 let subMeta = ''   // text before the running time under the title (e.g. year)
 
@@ -143,6 +144,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   })
 
   initGrid()
+
+  // /showreel/<name> → tell Kevin who opened it. Plain /showreel stays quiet.
+  const showreelTag = window.location.pathname.match(/^\/showreel\/([a-z0-9][a-z0-9-]{0,59})\/?$/i)?.[1]
+  if (showreelTag && !new URLSearchParams(window.location.search).has('preview')) {
+    fetch('/.netlify/functions/notify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ kind: 'showreel', tag: showreelTag.toLowerCase(), timestamp: new Date().toISOString() }),
+    }).catch(() => {})
+  }
 
   if (!isFixed && !new URLSearchParams(window.location.search).has('preview')) {
     fetch('/.netlify/functions/notify', {

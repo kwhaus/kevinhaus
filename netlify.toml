@@ -28,3 +28,10 @@
   from   = "/watch/*"
   to     = "/watch.html"
   status = 200
+
+# Showreel with a name on the end (kevinhaus.com/showreel/jane-nike): same page,
+# but emails Kevin who opened it. Plain /showreel never notifies.
+[[redirects]]
+  from   = "/showreel/*"
+  to     = "/showreel.html"
+  status = 200
