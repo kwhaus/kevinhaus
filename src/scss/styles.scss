@@ -957,17 +957,24 @@ body {
   margin: 0 auto;
 }
 
+// The frame is a touch shorter than the video (see EDGE_TRIM in watch.js); the
+// player keeps the video's full shape, centred, and the frame clips the
+// overflow so any black rows at the top and bottom edges are hidden.
 .kh-watch-frame {
+  --trim: 0.01;
   position: relative;
+  overflow: hidden;
   background: #000;
   aspect-ratio: var(--ratio);
   width: 100%;
 
   mux-player {
     position: absolute;
-    inset: 0;
+    left: 0;
+    top: 50%;
+    transform: translateY(-50%);
     width: 100%;
-    height: 100%;
+    height: calc(100% / (1 - var(--trim)));
     display: block;
     --media-object-fit: contain;
   }
