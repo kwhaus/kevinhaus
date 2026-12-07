@@ -21,7 +21,15 @@ const $ = (id) => document.getElementById(id)
 const body = $('watchBody'), player = $('watchPlayer')
 const messageEl = $('watchMessage'), downloadEl = $('watchDownload')
 
+// Lets main.js lift the logo screen once the player has its real shape.
+function playerReady() {
+  if (document.documentElement.dataset.playerReady) return
+  document.documentElement.dataset.playerReady = '1'
+  document.dispatchEvent(new Event('kh:player-ready'))
+}
+
 function showMessage(msg) {
+  playerReady()
   messageEl.textContent = msg
   messageEl.hidden = false
   body.hidden = true
@@ -93,9 +101,11 @@ function fitToVideo() {
   const sync = () => {
     const v = player.media?.nativeEl || player.media || player
     setRatio(v.videoWidth, v.videoHeight)
+    if (v.videoWidth) playerReady()
   }
   player.addEventListener('loadedmetadata', sync)
   player.addEventListener('resize', sync)
+  player.addEventListener('error', playerReady)
 }
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -104,8 +114,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
   let link
   if (isFixed) {
+    const [width, height] = (fixed.ratio || '').split(':').map(Number)
     link = {
       title: fixed.title || '',
+      width,
+      height,
       playbackId: fixed.playbackId,
       posterTime: fixed.posterTime,
       duration: 0,
