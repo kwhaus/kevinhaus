@@ -73,10 +73,18 @@ function initGrid() {
   if (start) select(start, false)
 }
 
+// Some encodes carry a row or two of black at the very top and bottom of the
+// picture, which shows as a thin dark line on the light page. The frame is
+// made this much shorter than the video and the player is centred in it, so
+// half of it is hidden at each edge (0.5% top and bottom, nothing at the
+// sides). Keep in step with --trim in .kh-watch-frame (styles.scss).
+const EDGE_TRIM = 0.01
+
 function setRatio(w, h) {
   if (!w || !h) return
-  body.style.setProperty('--ratio', `${w} / ${h}`)
-  body.style.setProperty('--ratio-n', String(w / h))
+  const shown = h * (1 - EDGE_TRIM)
+  body.style.setProperty('--ratio', `${w} / ${shown}`)
+  body.style.setProperty('--ratio-n', String(w / shown))
 }
 
 // The video's real shape once it loads. Mux's stored width/height can be off
