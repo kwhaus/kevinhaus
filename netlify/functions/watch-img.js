@@ -95,7 +95,7 @@ export default async (req, context) => {
   if (!/^[a-z0-9]{6,32}$/.test(id)) return new Response('Not found', { status: 404 })
 
   try {
-    const link = await getStore('watch').get(id, { type: 'json' })
+    const link = await getStore({ name: 'watch', consistency: 'strong' }).get(id, { type: 'json' })
     if (!link) return new Response('Not found', { status: 404 })
 
     const { width, height } = displaySize(link.width, link.height)
