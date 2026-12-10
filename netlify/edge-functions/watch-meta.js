@@ -33,7 +33,7 @@ export default async (req, context) => {
 
   let link
   try {
-    link = await getStore('watch').get(id, { type: 'json' })
+    link = await getStore({ name: 'watch', consistency: 'strong' }).get(id, { type: 'json' })
   } catch (err) {
     console.error('watch-meta: blobs error', err)
     return res
