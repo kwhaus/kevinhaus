@@ -22,6 +22,7 @@ export default async (req) => {
       id: link.id,
       title: link.title,
       playbackId: link.playbackId,
+      audio: !!link.audio,
       width: link.width,
       height: link.height,
       duration: link.duration,

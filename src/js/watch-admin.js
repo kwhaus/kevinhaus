@@ -1,5 +1,6 @@
 import {
   buildWatchEmail, emailImageSize, muxStill, muxGif, downloadName, formatDuration, formatSize, mp4Url,
+  fileFor, downloadOf,
 } from './delivery-email.js'
 
 // ── ADMIN → DELIVER → WATCH ───────────────────────────────────────────────────
@@ -7,6 +8,10 @@ import {
 // email that goes with it: a preview image (still with a play button, or a
 // short GIF) and a Watch button. Links are saved in the 'watch' Blobs store via
 // /.netlify/functions/save-watch.
+//
+// Audio-only Mux assets work too: no frame to pick, the email image is a dark
+// card with a play button (drawn by watch-img), the page shows an audio
+// player, and the optional download is the .m4a file.
 //
 // initWatch(root, { api, getPassword })
 //   api(query, init)  the Deliver tab's /.netlify/functions/mux caller
@@ -37,6 +42,11 @@ export function initWatch(root, { api, getPassword }) {
     </div>
 
     <div id="wEditor" hidden>
+      <div id="wAudioNote" hidden style="margin-bottom:2rem;">
+        <h2 style="${h2}">2 · Audio track</h2>
+        <div style="font-size:0.85rem;">This is an audio-only track. The watch page shows an audio player, and the email shows a dark card with a play button and a Listen button.</div>
+      </div>
+      <div id="wImageSection">
       <h2 style="${h2}">2 · Preview image</h2>
       <div class="row g-3" style="margin-bottom:2rem;">
         <div class="col-12 col-md-7">
@@ -79,6 +89,7 @@ export function initWatch(root, { api, getPassword }) {
             </div>
           </div>
         </div>
+      </div>
       </div>
 
       <h2 style="${h2}">3 · Link</h2>
@@ -152,7 +163,13 @@ export function initWatch(root, { api, getPassword }) {
   const watchUrl = (id) => `${origin}/watch/${id}`
   const byId = (id) => assets.find(a => a.id === id)
   const asset = () => byId(assetId)
-  const mp4Of = (a) => a?.mp4.find(f => f.name === 'highest.mp4') || a?.mp4[0] || null
+  const mp4Of = downloadOf
+  const isAudio = () => { const a = asset(); return a ? !!a.audioOnly : !!saved?.audio }
+  const kind = () => fileFor(isAudio()).kind     // "MP4" or "M4A"
+  // Audio-only assets have no frames for Mux to make thumbnails from.
+  const thumb = (audio, playbackId, time) => audio
+    ? '<div aria-hidden="true" style="width:64px; aspect-ratio:16/9; background:#000; color:#fff; display:flex; align-items:center; justify-content:center; flex-shrink:0; font-size:1rem;">♪</div>'
+    : `<img src="https://image.mux.com/${esc(playbackId)}/thumbnail.webp?time=${time || 0}&width=120" alt="" loading="lazy" style="width:64px; aspect-ratio:16/9; object-fit:cover; background:#000; flex-shrink:0;">`
   const imageMode = () => root.querySelector('input[name="wImage"]:checked').value
 
   // ── SAVE-WATCH API ──────────────────────────────────────────────────────────
@@ -195,7 +212,7 @@ export function initWatch(root, { api, getPassword }) {
   function schedulePoll() {
     clearTimeout(pollTimer)
     const a = asset()
-    if (!a || !a.mp4.some(f => f.status === 'preparing')) return
+    if (!a || !a.downloads.some(f => f.status === 'preparing')) return
     pollTimer = setTimeout(async () => {
       try { upsert((await api(`action=asset&id=${a.id}`)).asset) } catch { /* next round */ }
       renderMp4(); renderEmail(); schedulePoll()
@@ -206,9 +223,11 @@ export function initWatch(root, { api, getPassword }) {
   function formData() {
     const a = asset()
     const f = mp4Of(a)
-    const gif = imageMode() === 'gif'
+    const audio = isAudio()
+    const gif = !audio && imageMode() === 'gif'
     return {
       id: saved?.id,
+      audio,
       assetId: a?.id || saved?.assetId || '',
       playbackId: a?.publicPlaybackId || saved?.playbackId || '',
       title: titleIn.value.trim(),
@@ -221,7 +240,7 @@ export function initWatch(root, { api, getPassword }) {
       gifStart: Number(gifStartIn.value) || 0,
       gifLength: Math.min(10, Math.max(1, Number(gifLenIn.value) || 4)),
       allowDownload: allowDlIn.checked,
-      downloadName: downloadName(dlNameIn.value || a?.title || titleIn.value),
+      downloadName: downloadName(dlNameIn.value || a?.title || titleIn.value || (audio ? 'AUDIO' : 'VIDEO')),
       mp4Bytes: f?.status === 'ready' ? f.bytes : saved?.mp4Bytes || null,
     }
   }
@@ -245,6 +264,8 @@ export function initWatch(root, { api, getPassword }) {
     const a = asset()
     fillForm(link, a)
     editor.hidden = false
+    $('wImageSection').hidden = isAudio()
+    $('wAudioNote').hidden = !isAudio()
     const pid = a?.publicPlaybackId || link?.playbackId
     customElements.whenDefined('mux-player').then(() => {
       player.setAttribute('start-time', String(link?.posterTime || 0))
@@ -270,12 +291,12 @@ export function initWatch(root, { api, getPassword }) {
     }
     assetsEl.innerHTML = list.map(a => {
       const on = a.id === assetId
-      const meta = [a.width && a.height ? `${a.width}×${a.height}` : '', formatDuration(a.duration),
+      const meta = [a.audioOnly ? 'Audio only' : '', a.width && a.height ? `${a.width}×${a.height}` : '', formatDuration(a.duration),
         a.createdAt ? new Date(a.createdAt).toLocaleDateString() : ''].filter(Boolean).join(' · ')
       return `
         <label style="display:flex; align-items:center; gap:0.75rem; padding:0.55rem 0.75rem; border-bottom:1px solid var(--kh-border); cursor:pointer; margin:0; ${on ? 'background:var(--kh-bg-secondary);' : ''}">
           <input type="radio" name="wAsset" value="${a.id}" ${on ? 'checked' : ''}>
-          <img src="https://image.mux.com/${a.publicPlaybackId}/thumbnail.webp?time=3&width=120" alt="" loading="lazy" style="width:64px; aspect-ratio:16/9; object-fit:cover; background:#000; flex-shrink:0;">
+          ${thumb(a.audioOnly, a.publicPlaybackId, 3)}
           <div style="flex:1; min-width:0;">
             <div style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(a.title || '(untitled)')}</div>
             <div style="font-size:0.75rem; color:var(--kh-text-muted);">${esc(meta)}</div>
@@ -295,13 +316,14 @@ export function initWatch(root, { api, getPassword }) {
     $('wDlNameWrap').hidden = !allowDlIn.checked
     if (!allowDlIn.checked) { el.innerHTML = ''; return }
     const a = asset()
-    if (!a) { el.textContent = saved?.mp4Bytes ? `MP4 · ${formatSize(saved.mp4Bytes)}` : ''; return }
+    const k = kind()
+    if (!a) { el.textContent = saved?.mp4Bytes ? `${k} · ${formatSize(saved.mp4Bytes)}` : ''; return }
     const f = mp4Of(a)
-    if (a._creating && !f) el.textContent = 'Requesting MP4…'
-    else if (!f) el.innerHTML = `Needs an MP4 first. <button id="wMakeMp4" class="btn btn-sm btn-outline-secondary" style="${btn}">Create MP4</button>`
-    else if (f.status === 'ready') el.textContent = `MP4 ready${f.bytes ? ' · ' + formatSize(f.bytes) : ''}`
-    else if (f.status === 'preparing') el.textContent = 'Making MP4… (updates automatically)'
-    else el.textContent = `MP4 ${f.status}`
+    if (a._creating && !f) el.textContent = `Requesting ${k}…`
+    else if (!f) el.innerHTML = `Needs ${k === 'MP4' ? 'an MP4' : 'an M4A'} first. <button id="wMakeMp4" class="btn btn-sm btn-outline-secondary" style="${btn}">Create ${k}</button>`
+    else if (f.status === 'ready') el.textContent = `${k} ready${f.bytes ? ' · ' + formatSize(f.bytes) : ''}`
+    else if (f.status === 'preparing') el.textContent = `Making ${k}… (updates automatically)`
+    else el.textContent = `${k} ${f.status}`
   }
 
   function renderLinkOut() {
@@ -318,6 +340,8 @@ export function initWatch(root, { api, getPassword }) {
 
   function emailImage(d) {
     const size = emailImageSize(d.width, d.height)
+    // Audio: watch-img draws a dark card, so it needs a saved link too.
+    if (d.audio) return saved && !dirty ? { src: `${origin}/watch-img/${saved.id}.jpg?v=audio`, ...size } : null
     if (d.image === 'gif') return { src: muxGif(d.playbackId, d.gifStart, d.gifLength, d.width, d.height), ...size }
     // The play button is drawn by the watch-img function, so it needs a saved link.
     if (saved && !dirty) return { src: `${origin}/watch-img/${saved.id}.jpg?v=${saved.posterTime}`, ...size }
@@ -329,7 +353,7 @@ export function initWatch(root, { api, getPassword }) {
     if (!d.playbackId) { current = null; return }
     const f = mp4Of(asset())
     const download = d.allowDownload && (f?.status === 'ready' || saved?.mp4Bytes)
-      ? { url: mp4Url(d.playbackId, d.downloadName), label: ['mp4', formatSize(d.mp4Bytes)].filter(Boolean).join(' · ') }
+      ? { url: mp4Url(d.playbackId, d.downloadName, d.audio), label: [fileFor(d.audio).ext, formatSize(d.mp4Bytes)].filter(Boolean).join(' · ') }
       : null
     current = buildWatchEmail({
       title: d.title,
@@ -339,6 +363,7 @@ export function initWatch(root, { api, getPassword }) {
       image: emailImage(d),
       duration: d.duration,
       download,
+      audio: d.audio,
     })
     preview.srcdoc = current.html
 
@@ -346,9 +371,11 @@ export function initWatch(root, { api, getPassword }) {
     copyBtn.disabled = dlBtn.disabled = !ready
     statusEl.style.color = 'var(--kh-text-muted)'
     statusEl.textContent = !saved
-      ? 'Create the watch link first. The play button is added to the still once the link exists.'
+      ? (d.audio
+        ? 'Create the watch link first. The email image appears once the link exists.'
+        : 'Create the watch link first. The play button is added to the still once the link exists.')
       : dirty ? 'Save changes to update the link and image.' : ''
-    if (d.allowDownload && !download) statusEl.textContent += ' Download link appears once the MP4 is ready.'
+    if (d.allowDownload && !download) statusEl.textContent += ` Download link appears once the ${kind()} is ready.`
   }
 
   function renderLinks() {
@@ -358,12 +385,12 @@ export function initWatch(root, { api, getPassword }) {
     }
     linksEl.innerHTML = links.map(l => `
       <div style="display:flex; align-items:center; gap:0.75rem; padding:0.6rem 0; border-bottom:1px solid var(--kh-border); ${saved?.id === l.id ? 'background:var(--kh-bg-secondary);' : ''}">
-        <img src="https://image.mux.com/${esc(l.playbackId)}/thumbnail.webp?time=${l.posterTime || 0}&width=120" alt="" loading="lazy" style="width:64px; aspect-ratio:16/9; object-fit:cover; background:#000; flex-shrink:0;">
+        ${thumb(l.audio, l.playbackId, l.posterTime)}
         <div style="flex:1; min-width:0;">
           <div style="white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${esc(l.title)}${l.recipient ? ` <span style="color:var(--kh-text-muted);">→ ${esc(l.recipient)}</span>` : ''}</div>
           <div style="font-size:0.75rem; color:var(--kh-text-muted);">
             <a href="${esc(watchUrl(l.id))}?preview" target="_blank" rel="noopener" style="color:inherit;">/watch/${esc(l.id)}</a>
-            · ${new Date(l.createdAt).toLocaleDateString()}${l.allowDownload ? ' · download on' : ''}${l.image === 'gif' ? ' · GIF' : ''}
+            · ${new Date(l.createdAt).toLocaleDateString()}${l.allowDownload ? ' · download on' : ''}${l.audio ? ' · audio' : l.image === 'gif' ? ' · GIF' : ''}
           </div>
         </div>
         <div style="display:flex; gap:0.35rem; flex-shrink:0;">
@@ -426,7 +453,7 @@ export function initWatch(root, { api, getPassword }) {
 
   async function copyForGmail() {
     if (!current || !saved) return
-    const plain = [titleIn.value, '', `Watch: ${watchUrl(saved.id)}`].join('\n')
+    const plain = [titleIn.value, '', `${isAudio() ? 'Listen' : 'Watch'}: ${watchUrl(saved.id)}`].join('\n')
     try {
       await navigator.clipboard.write([new ClipboardItem({
         'text/html': new Blob([current.fragment], { type: 'text/html' }),

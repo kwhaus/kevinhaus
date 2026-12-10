@@ -980,6 +980,25 @@ body {
   }
 }
 
+// Audio-only watch links: a slim audio bar instead of a picture frame.
+.kh-watch-body.is-audio {
+  width: min(100%, 720px);
+  padding-top: 18vh;
+
+  .kh-watch-frame {
+    aspect-ratio: auto;
+    overflow: visible;
+    background: none;
+
+    mux-player {
+      position: static;
+      transform: none;
+      height: auto;
+      --controls-backdrop-color: #000;
+    }
+  }
+}
+
 .kh-watch-meta {
   display: flex;
   justify-content: space-between;
