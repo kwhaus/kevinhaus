@@ -10,7 +10,8 @@
 //   html      complete document (for "Download .html")
 //   fragment  just the email table (what "Copy for Gmail" puts on the clipboard)
 //
-// files: [{ label, playbackId, downloadName, width, height, bytes, duration }]
+// files: [{ label, playbackId, downloadName, width, height, bytes, duration, audio }]
+//   audio: true for an audio-only Mux asset (downloads as audio.m4a, not MP4)
 
 const SITE = 'https://kevinhaus.com'
 const FONT = "Albertus,'Palatino Linotype','Book Antiqua',Palatino,Georgia,serif"
@@ -60,10 +61,24 @@ export function shapeLabel(w, h) {
   return 'Vertical'
 }
 
-export const mp4Url = (playbackId, name) =>
-  `https://stream.mux.com/${playbackId}/highest.mp4?download=${encodeURIComponent(name || 'VIDEO')}`
+// ── DOWNLOAD FILES ────────────────────────────────────────────────────────────
+// Mux can't make an MP4 of an audio-only asset (it reports it as "skipped").
+// Those get Mux's audio-only rendition instead: one .m4a file.
+export const fileFor = (audio) =>
+  audio ? { name: 'audio.m4a', ext: 'm4a', kind: 'M4A' } : { name: 'highest.mp4', ext: 'mp4', kind: 'MP4' }
 
-const shortUrl = (playbackId) => `stream.mux.com/${playbackId}/highest.mp4`
+// The asset's download file (from the mux function's trimmed asset), or null.
+export function downloadOf(a) {
+  if (!a) return null
+  const want = fileFor(a.audioOnly)
+  const files = a.downloads || []
+  return files.find(f => f.name === want.name) || files.find(f => f.ext === want.ext) || null
+}
+
+export const mp4Url = (playbackId, name, audio = false) =>
+  `https://stream.mux.com/${playbackId}/${fileFor(audio).name}?download=${encodeURIComponent(name || (audio ? 'AUDIO' : 'VIDEO'))}`
+
+const shortUrl = (playbackId, audio = false) => `stream.mux.com/${playbackId}/${fileFor(audio).name}`
 
 function button(href, text) {
   return `<table role="presentation" cellpadding="0" cellspacing="0" border="0">
@@ -172,16 +187,17 @@ export function buildDeliveryEmail({ title = '', greeting = 'Hi there,', message
   let body
   if (!multi && files.length === 1) {
     const f = files[0]
-    subtitle = ['mp4', f.width && f.height ? `${f.width}×${f.height}` : '', formatDuration(f.duration), formatSize(f.bytes)]
+    subtitle = [fileFor(f.audio).ext, f.width && f.height ? `${f.width}×${f.height}` : '', formatDuration(f.duration), formatSize(f.bytes)]
       .filter(Boolean).join(' · ')
     body = `
         <tr>
           <td style="padding-bottom:40px;">
-              ${button(mp4Url(f.playbackId, f.downloadName), 'Download')}
+              ${button(mp4Url(f.playbackId, f.downloadName, f.audio), 'Download')}
           </td>
         </tr>`
   } else {
-    subtitle = [`${files.length} files`, 'mp4', sameLength && files.length ? formatDuration(files[0].duration) : '']
+    const exts = [...new Set(files.map(f => fileFor(f.audio).ext))].join(' + ')
+    subtitle = [`${files.length} files`, exts, sameLength && files.length ? formatDuration(files[0].duration) : '']
       .filter(Boolean).join(' · ')
     body = files.map((f, i) => {
       const last = i === files.length - 1
@@ -200,7 +216,7 @@ export function buildDeliveryEmail({ title = '', greeting = 'Hi there,', message
               </tr>
               <tr>
                 <td>
-              ${button(mp4Url(f.playbackId, f.downloadName), shortLabel ? `Download ${shortLabel}` : 'Download')}
+              ${button(mp4Url(f.playbackId, f.downloadName, f.audio), shortLabel ? `Download ${shortLabel}` : 'Download')}
                 </td>
               </tr>
             </table>
@@ -213,10 +229,10 @@ export function buildDeliveryEmail({ title = '', greeting = 'Hi there,', message
     ? `If a button doesn’t work, copy its link into your browser:<br><br>` +
       files.map(f => {
         const tag = (f.label || '').match(/\d+(?:\.\d+)?:\d+/)?.[0] || f.label || ''
-        return `${esc(tag)}${tag ? ' — ' : ''}<a href="${esc(mp4Url(f.playbackId, f.downloadName))}" style="color:${C.faint};word-break:break-all;">${shortUrl(f.playbackId)}</a>`
+        return `${esc(tag)}${tag ? ' — ' : ''}<a href="${esc(mp4Url(f.playbackId, f.downloadName, f.audio))}" style="color:${C.faint};word-break:break-all;">${shortUrl(f.playbackId, f.audio)}</a>`
       }).join('<br><br>')
     : files[0]
-      ? `If the button doesn’t work, copy this link into your browser:<br><a href="${esc(mp4Url(files[0].playbackId, files[0].downloadName))}" style="color:${C.faint};word-break:break-all;">${shortUrl(files[0].playbackId)}</a>`
+      ? `If the button doesn’t work, copy this link into your browser:<br><a href="${esc(mp4Url(files[0].playbackId, files[0].downloadName, files[0].audio))}" style="color:${C.faint};word-break:break-all;">${shortUrl(files[0].playbackId, files[0].audio)}</a>`
       : ''
 
   const rows = `${introRows(greeting, intro)}
@@ -238,6 +254,8 @@ ${body}
 //                   download }) → { html, fragment }
 //   image     { src, width, height }   display size in the email (CSS px)
 //   download  { url, label } | null    optional small link under the button
+//   audio     true for an audio-only track: "Listen" wording, and the image
+//             is a dark card from watch-img (there's no video frame to show)
 
 // Display size of the preview image inside the 560px column. Vertical and
 // square videos are capped by height so they don't run off the screen.
@@ -264,9 +282,12 @@ export const muxGif = (playbackId, start, length, w, h) => {
 }
 
 export function buildWatchEmail({
-  title = '', greeting = 'Hi there,', message = '', watchUrl = '', image = null, duration = 0, download = null,
+  title = '', greeting = 'Hi there,', message = '', watchUrl = '', image = null, duration = 0, download = null, audio = false,
 }) {
-  const intro = message || 'Here’s the film. Click the image or the button below to watch.'
+  const intro = message || (audio
+    ? 'Here’s the track. Click the image or the button below to listen.'
+    : 'Here’s the film. Click the image or the button below to watch.')
+  const verb = audio ? 'Listen' : 'Watch'
   const subtitle = formatDuration(duration)
   const shortWatch = watchUrl.replace(/^https?:\/\//, '')
 
@@ -274,7 +295,7 @@ export function buildWatchEmail({
         <tr>
           <td style="padding-bottom:28px;">
             <a href="${esc(watchUrl)}" style="text-decoration:none;">
-              <img src="${esc(image.src)}" width="${image.width}" height="${image.height}" alt="&#9654; Watch ${esc(title)}"
+              <img src="${esc(image.src)}" width="${image.width}" height="${image.height}" alt="&#9654; ${verb} ${esc(title)}"
                    style="display:block;border:0;width:100%;max-width:${image.width}px;height:auto;background:#000000;color:${C.muted};font-family:${FONT};font-size:13px;">
             </a>
           </td>
@@ -292,7 +313,7 @@ ${titleRows(title, subtitle)}
 ${imageRow}
         <tr>
           <td>
-              ${button(watchUrl, 'Watch')}
+              ${button(watchUrl, verb)}
           </td>
         </tr>${downloadRow}
         <tr>

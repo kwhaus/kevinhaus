@@ -7,6 +7,9 @@ import jpeg from 'jpeg-js'
 // CSS an overlay would need. Pure JS (jpeg-js), so no native build step.
 //
 // The email adds ?v=<poster time> so a changed frame gets a fresh cache entry.
+//
+// Audio-only links have no frame to use, so they get a near-black card with
+// faint waveform bars behind the same play button.
 
 const SCALE = 2 // retina: the email shows it at half this size
 
@@ -62,6 +65,30 @@ function drawPlayButton({ data, width, height }) {
   }
 }
 
+// Near-black card with a row of soft grey bars, like a waveform. The bar
+// heights come from a fixed pattern so the same link always looks the same.
+function audioCard(width, height) {
+  const data = new Uint8Array(width * height * 4)
+  for (let i = 0; i < data.length; i += 4) { data[i] = data[i + 1] = data[i + 2] = 14; data[i + 3] = 255 }
+  const bars = 56
+  const gap = width / bars
+  const barW = Math.max(2, Math.round(gap * 0.38))
+  const cy = height / 2
+  for (let b = 0; b < bars; b++) {
+    const t = b / (bars - 1)
+    const shape = Math.sin(t * Math.PI) * (0.55 + 0.45 * Math.abs(Math.sin(b * 1.7) * Math.cos(b * 0.6)))
+    const half = Math.max(2, Math.round(height * 0.32 * shape))
+    const x0 = Math.round(b * gap + (gap - barW) / 2)
+    for (let y = Math.round(cy - half); y < Math.round(cy + half); y++) {
+      for (let x = x0; x < x0 + barW && x < width; x++) {
+        const i = (y * width + x) * 4
+        data[i] = data[i + 1] = data[i + 2] = 58
+      }
+    }
+  }
+  return { data, width, height }
+}
+
 export default async (req, context) => {
   const file = context.params?.file || new URL(req.url).pathname.split('/').pop()
   const id = (file || '').replace(/\.jpe?g$/, '')
@@ -72,6 +99,11 @@ export default async (req, context) => {
     if (!link) return new Response('Not found', { status: 404 })
 
     const { width, height } = displaySize(link.width, link.height)
+    if (link.audio) {
+      const card = audioCard(width * SCALE, height * SCALE)
+      drawPlayButton(card)
+      return jpegResponse(jpeg.encode(card, 88).data)
+    }
     const size = width >= height ? `width=${width * SCALE}` : `height=${height * SCALE}`
     const src = `https://image.mux.com/${link.playbackId}/thumbnail.jpg?time=${link.posterTime || 0}&${size}`
     const res = await fetch(src)
@@ -79,21 +111,21 @@ export default async (req, context) => {
 
     const img = jpeg.decode(Buffer.from(await res.arrayBuffer()), { useTArray: true, formatAsRGBA: true, maxMemoryUsageInMB: 256 })
     drawPlayButton(img)
-    const out = jpeg.encode(img, 86)
-
-    return new Response(out.data, {
-      status: 200,
-      headers: {
-        'Content-Type': 'image/jpeg',
-        'Cache-Control': 'public, max-age=86400',
-        'Netlify-CDN-Cache-Control': 'public, max-age=31536000, durable',
-        'Netlify-Vary': 'query=v',
-      },
-    })
+    return jpegResponse(jpeg.encode(img, 86).data)
   } catch (err) {
     console.error('watch-img error:', err)
     return new Response('Failed', { status: 500 })
   }
 }
+
+const jpegResponse = (bytes) => new Response(bytes, {
+  status: 200,
+  headers: {
+    'Content-Type': 'image/jpeg',
+    'Cache-Control': 'public, max-age=86400',
+    'Netlify-CDN-Cache-Control': 'public, max-age=31536000, durable',
+    'Netlify-Vary': 'query=v',
+  },
+})
 
 export const config = { path: '/watch-img/:file' }

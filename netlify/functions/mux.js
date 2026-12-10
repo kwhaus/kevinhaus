@@ -6,7 +6,10 @@ import { timingSafeEqual } from 'crypto'
 //
 //   GET  ?action=list            → every asset, newest first (trimmed fields)
 //   GET  ?action=asset&id=ASSET  → one asset (used to poll MP4 status)
-//   POST ?action=mp4  {assetId}  → create the "highest" MP4 static rendition
+//   POST ?action=mp4  {assetId}  → create the download file: the "highest" MP4,
+//                                  or for an audio-only asset the "audio-only"
+//                                  rendition (audio.m4a). Mux skips MP4s for
+//                                  assets with no picture.
 //
 // Env vars (Netlify → Site configuration → Environment variables):
 //   ADMIN_PASSWORD    same password as the rest of /admin
@@ -58,8 +61,11 @@ async function mux(path, init = {}) {
 
 // Only what the Deliver tab needs — keeps responses small.
 function trim(a) {
-  const video = (a.tracks || []).find(t => t.type === 'video') || {}
+  const tracks = a.tracks || []
+  const video = tracks.find(t => t.type === 'video') || {}
   const files = a.static_renditions?.files || []
+  const audioOnly = a.resolution_tier === 'audio-only' ||
+    (tracks.length > 0 && !tracks.some(t => t.type === 'video') && tracks.some(t => t.type === 'audio'))
   return {
     id: a.id,
     title: a.meta?.title || '',
@@ -73,10 +79,13 @@ function trim(a) {
     publicPlaybackId: (a.playback_ids || []).find(p => p.policy === 'public')?.id || null,
     playbackIds: (a.playback_ids || []).map(p => p.id),
     hasSignedOnly: (a.playback_ids || []).length > 0 && !(a.playback_ids || []).some(p => p.policy === 'public'),
-    mp4: files
-      .filter(f => f.ext === 'mp4')
+    audioOnly,
+    // Download files: MP4s, and for audio-only assets the audio.m4a rendition.
+    downloads: files
+      .filter(f => f.ext === 'mp4' || f.ext === 'm4a')
       .map(f => ({
         name: f.name,
+        ext: f.ext,
         status: f.status,
         resolution: f.resolution,
         width: f.width || null,
@@ -119,14 +128,15 @@ export default async (req) => {
       const { assetId } = await req.json().catch(() => ({}))
       if (!assetId || !/^[A-Za-z0-9]+$/.test(assetId)) return json({ error: 'Bad asset id' }, 400)
 
-      // Don't create a duplicate if the MP4 already exists or is on its way.
+      // Don't create a duplicate if the file already exists or is on its way.
       const current = trim(await mux(`/assets/${assetId}`))
-      const existing = current.mp4.find(f => f.name === 'highest.mp4' && f.status !== 'errored')
+      const want = current.audioOnly ? 'audio.m4a' : 'highest.mp4'
+      const existing = current.downloads.find(f => f.name === want && f.status !== 'errored' && f.status !== 'skipped')
       if (existing) return json({ asset: current, created: false })
 
       await mux(`/assets/${assetId}/static-renditions`, {
         method: 'POST',
-        body: JSON.stringify({ resolution: 'highest' }),
+        body: JSON.stringify({ resolution: current.audioOnly ? 'audio-only' : 'highest' }),
       })
       return json({ asset: trim(await mux(`/assets/${assetId}`)), created: true })
     }

@@ -44,11 +44,11 @@ export default async (req, context) => {
   const image = `${url.origin}/watch-img/${id}.jpg?v=${link.posterTime || 0}`
   const pageUrl = `${url.origin}/watch/${id}`
   const title = `${link.title} — Kevin Haus`
-  const description = ['A film by Kevin Haus', duration(link.duration)].filter(Boolean).join(' · ')
+  const description = [link.audio ? 'Kevin Haus' : 'A film by Kevin Haus', duration(link.duration)].filter(Boolean).join(' · ')
 
   const tags = `<title>${esc(title)}</title>
   <meta name="description" content="${esc(description)}">
-  <meta property="og:type" content="video.other">
+  <meta property="og:type" content="${link.audio ? 'music.song' : 'video.other'}">
   <meta property="og:site_name" content="Kevin Haus">
   <meta property="og:title" content="${esc(title)}">
   <meta property="og:description" content="${esc(description)}">
@@ -58,7 +58,7 @@ export default async (req, context) => {
   <meta property="og:image:type" content="image/jpeg">
   <meta property="og:image:width" content="${width}">
   <meta property="og:image:height" content="${height}">
-  <meta property="og:image:alt" content="${esc(`Still from ${link.title}`)}">
+  <meta property="og:image:alt" content="${esc(link.audio ? `Listen to ${link.title}` : `Still from ${link.title}`)}">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="${esc(title)}">
   <meta name="twitter:description" content="${esc(description)}">

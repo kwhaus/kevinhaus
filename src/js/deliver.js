@@ -1,11 +1,11 @@
 import {
-  buildDeliveryEmail, downloadName, shapeLabel, formatDuration, formatSize, mp4Url,
+  buildDeliveryEmail, downloadName, shapeLabel, formatDuration, formatSize, mp4Url, fileFor, downloadOf,
 } from './delivery-email.js'
 import { initWatch } from './watch-admin.js'
 
 // ── ADMIN → DELIVER TAB ───────────────────────────────────────────────────────
 // Pick Mux videos, create their MP4 downloads, and build the branded delivery
-// email. All Mux calls go through /.netlify/functions/mux, which holds the
+// email. Audio-only Mux assets get an .m4a download instead of an MP4. All Mux calls go through /.netlify/functions/mux, which holds the
 // token server-side. Call initDeliver(getPassword) once after admin login.
 //
 // Two modes: "Download" (this file) and "Watch" (watch-admin.js), which makes a
@@ -102,8 +102,10 @@ export function initDeliver(getPassword) {
   }
 
   const byId = (id) => assets.find(a => a.id === id)
-  const mp4Of = (a) => a?.mp4.find(f => f.name === 'highest.mp4') || a?.mp4[0] || null
+  const mp4Of = downloadOf
+  const kind = (a) => fileFor(a?.audioOnly).kind     // "MP4" or "M4A"
   const isReady = (a) => a && a.publicPlaybackId && mp4Of(a)?.status === 'ready'
+  const defaultLabel = (a, f) => a.audioOnly ? 'Audio' : shapeLabel(f?.width || a.width, f?.height || a.height)
 
   function upsert(asset) {
     const i = assets.findIndex(a => a.id === asset.id)
@@ -136,7 +138,7 @@ export function initDeliver(getPassword) {
   // Re-check any video whose MP4 is still being made, until all are ready.
   function schedulePoll() {
     clearTimeout(pollTimer)
-    const pending = assets.filter(a => a.mp4.some(f => f.status === 'preparing'))
+    const pending = assets.filter(a => a.downloads.some(f => f.status === 'preparing'))
     if (!pending.length) return
     pollTimer = setTimeout(async () => {
       await Promise.all(pending.map(async a => {
@@ -151,11 +153,12 @@ export function initDeliver(getPassword) {
     if (a._error) return `<span style="color:var(--kh-accent);">${esc(a._error)}</span>`
     if (!a.publicPlaybackId) return `<span style="color:var(--kh-text-muted);">${a.hasSignedOnly ? 'Signed only — no public link' : 'No playback ID'}</span>`
     const f = mp4Of(a)
-    if (a._creating && !f) return '<span style="color:var(--kh-text-muted);">Requesting MP4…</span>'
-    if (!f) return `<button class="btn btn-sm btn-outline-secondary" data-mp4="${a.id}" style="font-family:inherit; font-size:0.75rem; padding:0.1rem 0.5rem;">Create MP4</button>`
-    if (f.status === 'ready') return `<span>MP4 ready${f.bytes ? ' · ' + formatSize(f.bytes) : ''}</span>`
-    if (f.status === 'preparing') return '<span style="color:var(--kh-text-muted);">Making MP4…</span>'
-    return `<span style="color:var(--kh-accent);">MP4 ${esc(f.status)}</span>`
+    const k = kind(a)
+    if (a._creating && !f) return `<span style="color:var(--kh-text-muted);">Requesting ${k}…</span>`
+    if (!f) return `<button class="btn btn-sm btn-outline-secondary" data-mp4="${a.id}" style="font-family:inherit; font-size:0.75rem; padding:0.1rem 0.5rem;">Create ${k}</button>`
+    if (f.status === 'ready') return `<span>${k} ready${f.bytes ? ' · ' + formatSize(f.bytes) : ''}</span>`
+    if (f.status === 'preparing') return `<span style="color:var(--kh-text-muted);">Making ${k}…</span>`
+    return `<span style="color:var(--kh-accent);">${k} ${esc(f.status)}</span>`
   }
 
   function renderAssets() {
@@ -169,6 +172,7 @@ export function initDeliver(getPassword) {
     assetsEl.innerHTML = list.map(a => {
       const on = selected.includes(a.id)
       const meta = [
+        a.audioOnly ? 'Audio only' : '',
         a.width && a.height ? `${a.width}×${a.height}` : '',
         formatDuration(a.duration),
         a.createdAt ? new Date(a.createdAt).toLocaleDateString() : '',
@@ -200,11 +204,11 @@ export function initDeliver(getPassword) {
         <div style="border-top:1px solid var(--kh-border); padding:0.75rem 0;">
           <div style="display:flex; justify-content:space-between; gap:0.5rem; font-size:0.85rem; margin-bottom:0.5rem;">
             <span>${i + 1}. ${esc(a.title || a.id)}</span>
-            <span style="color:var(--kh-text-muted);">${isReady(a) ? 'ready' : f ? 'MP4 not ready yet' : 'needs MP4'}</span>
+            <span style="color:var(--kh-text-muted);">${isReady(a) ? 'ready' : f ? `${kind(a)} not ready yet` : `needs ${kind(a)}`}</span>
           </div>
           <div class="row g-2">
             <div class="col-12 col-md-5">
-              <input type="text" data-label="${id}" class="form-control form-control-sm" value="${esc(c.label ?? shapeLabel(f?.width || a.width, f?.height || a.height))}" placeholder="Label (e.g. Vertical 9:16)" style="${field}">
+              <input type="text" data-label="${id}" class="form-control form-control-sm" value="${esc(c.label ?? defaultLabel(a, f))}" placeholder="Label (e.g. Vertical 9:16)" style="${field}">
             </div>
             <div class="col-12 col-md-7">
               <input type="text" data-name="${id}" class="form-control form-control-sm" value="${esc(c.downloadName ?? downloadName(a.title))}" placeholder="Downloaded file name" style="${field}">
@@ -222,13 +226,14 @@ export function initDeliver(getPassword) {
       const f = mp4Of(a) || {}
       const c = custom[a.id] || {}
       return {
-        label: c.label ?? shapeLabel(f.width || a.width, f.height || a.height),
+        label: c.label ?? defaultLabel(a, f),
         playbackId: a.publicPlaybackId,
         downloadName: downloadName(c.downloadName ?? downloadName(a.title)),
         width: f.width || a.width,
         height: f.height || a.height,
         bytes: f.bytes,
         duration: a.duration,
+        audio: !!a.audioOnly,
       }
     })
   }
@@ -253,7 +258,7 @@ export function initDeliver(getPassword) {
     copyBtn.disabled = dlBtn.disabled = waiting.length > 0
     statusEl.style.color = 'var(--kh-text-muted)'
     statusEl.textContent = waiting.length
-      ? `Waiting on ${waiting.length === 1 ? 'an MP4' : waiting.length + ' MP4s'} — create ${waiting.length === 1 ? 'it' : 'them'} above; this updates automatically.`
+      ? `Waiting on ${waiting.length === 1 ? `the ${kind(waiting[0])}` : waiting.length + ' files'} — create ${waiting.length === 1 ? 'it' : 'them'} above; this updates automatically.`
       : ''
   }
 
@@ -261,7 +266,7 @@ export function initDeliver(getPassword) {
   async function copyForGmail() {
     if (!current) return
     const files = filesForEmail()
-    const plain = [titleIn.value, '', ...files.map(f => `${f.label}: ${mp4Url(f.playbackId, f.downloadName)}`)].join('\n')
+    const plain = [titleIn.value, '', ...files.map(f => `${f.label}: ${mp4Url(f.playbackId, f.downloadName, f.audio)}`)].join('\n')
     try {
       await navigator.clipboard.write([new ClipboardItem({
         'text/html': new Blob([current.fragment], { type: 'text/html' }),

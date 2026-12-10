@@ -4,6 +4,7 @@ import { formatDuration, formatSize, mp4Url } from './delivery-email.js'
 // ── WATCH PAGE ────────────────────────────────────────────────────────────────
 // kevinhaus.com/watch/<id> (rewritten to /watch.html by netlify.toml).
 // Plays one Mux video from a watch link made in admin → Deliver → Watch.
+// Audio-only links (link.audio) get mux-player's slim audio bar instead.
 // Add ?preview to the URL to open it without sending a "Watched" notification.
 //
 // Fixed pages (e.g. showreel.html) use the same layout without a watch link:
@@ -140,12 +141,16 @@ document.addEventListener('DOMContentLoaded', async () => {
   $('watchTitle').textContent = link.title
   $('watchSub').textContent = formatDuration(link.duration)
 
-  // Size the frame to the video's shape; tall videos are capped by height.
-  setRatio(link.width, link.height)
-  fitToVideo()
+  if (link.audio) {
+    body.classList.add('is-audio')
+  } else {
+    // Size the frame to the video's shape; tall videos are capped by height.
+    setRatio(link.width, link.height)
+    fitToVideo()
+  }
 
   if (link.download) {
-    downloadEl.href = mp4Url(link.playbackId, link.download.name)
+    downloadEl.href = mp4Url(link.playbackId, link.download.name, link.audio)
     downloadEl.textContent = link.download.bytes ? `Download · ${formatSize(link.download.bytes)}` : 'Download'
     downloadEl.hidden = false
   }
@@ -156,7 +161,10 @@ document.addEventListener('DOMContentLoaded', async () => {
   // mux-player loads from a CDN script; wait until it's registered.
   await customElements.whenDefined('mux-player')
   player.setAttribute('metadata-video-title', link.title)
-  if (link.posterTime != null) {
+  if (link.audio) {
+    player.setAttribute('audio', '')
+    playerReady()   // no picture to wait for
+  } else if (link.posterTime != null) {
     player.setAttribute('poster', `https://image.mux.com/${link.playbackId}/thumbnail.webp?time=${link.posterTime || 0}&width=1600`)
   }
   player.setAttribute('playback-id', link.playbackId)
