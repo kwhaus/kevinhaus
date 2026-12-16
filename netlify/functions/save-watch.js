@@ -44,7 +44,10 @@ export default async (req) => {
     return json({ error: 'Unauthorized' }, 401)
   }
 
-  const store = getStore('watch')
+  // Strong consistency: the id check below reads the new key before it exists,
+  // and an eventually-consistent edge can then keep answering "not found" for
+  // up to a minute, so a link opened right after it's made would say expired.
+  const store = getStore({ name: 'watch', consistency: 'strong' })
   const url = new URL(req.url)
 
   try {

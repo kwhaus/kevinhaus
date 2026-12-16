@@ -128,7 +128,14 @@ document.addEventListener('DOMContentLoaded', async () => {
   } else try {
     const id = watchId()
     if (!id) { showMessage('This link is incomplete.'); return }
-    const res = await fetch(`/.netlify/functions/get-watch?id=${encodeURIComponent(id)}`)
+    const load = () => fetch(`/.netlify/functions/get-watch?id=${encodeURIComponent(id)}`)
+    let res = await load()
+    // A brand-new link can briefly read as missing; check once more before
+    // telling the viewer it has expired.
+    if (res.status === 404) {
+      await new Promise(r => setTimeout(r, 2500))
+      res = await load()
+    }
     if (res.status === 404) { showMessage('This link has expired or doesn’t exist.'); return }
     if (!res.ok) throw new Error(res.status)
     link = await res.json()

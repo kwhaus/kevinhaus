@@ -15,7 +15,7 @@ export default async (req) => {
   if (!/^[a-z0-9]{6,32}$/.test(id)) return json({ error: 'Not found' }, 404)
 
   try {
-    const link = await getStore('watch').get(id, { type: 'json' })
+    const link = await getStore({ name: 'watch', consistency: 'strong' }).get(id, { type: 'json' })
     if (!link) return json({ error: 'Not found' }, 404)
 
     return json({

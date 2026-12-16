@@ -41,7 +41,7 @@ export default async (req, context) => {
       if (!/^[a-z0-9]{6,32}$/.test(body.watchId || '')) {
         return new Response(JSON.stringify({ error: 'Bad id' }), { status: 400 })
       }
-      watch = await getStore('watch').get(body.watchId, { type: 'json' })
+      watch = await getStore({ name: 'watch', consistency: 'strong' }).get(body.watchId, { type: 'json' })
       if (!watch) return new Response(JSON.stringify({ error: 'Not found' }), { status: 404 })
       reelId = `watch_${watch.id}`
       clientName = watch.recipient || watch.title
